@@ -1,4 +1,4 @@
 node_modules/
-.env
+src/.env
 coverage/
 npm-debug.log*
