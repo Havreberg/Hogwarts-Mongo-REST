@@ -1,5 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const notFound = require('./middleware/notFound');
+const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
@@ -13,5 +15,8 @@ app.get('/health', (_request, response) => {
     database: databaseAvailable ? 'connected' : 'disconnected',
   });
 });
+
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;
