@@ -4,6 +4,10 @@ function createBook(bookData) {
   return Book.create(bookData);
 }
 
+function findBooks() {
+  return Book.find().lean();
+}
+
 function upsertSeedBook(bookData) {
   return Book.findOneAndUpdate(
     { title: bookData.title, author: bookData.author },
@@ -21,4 +25,4 @@ async function seedBooks(books) {
   return Promise.all(books.map(upsertSeedBook));
 }
 
-module.exports = { createBook, upsertSeedBook, seedBooks };
+module.exports = { createBook, findBooks, upsertSeedBook, seedBooks };

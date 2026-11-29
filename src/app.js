@@ -1,5 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const bookRoutes = require('./routes/bookRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -15,6 +16,8 @@ app.get('/health', (_request, response) => {
     database: databaseAvailable ? 'connected' : 'disconnected',
   });
 });
+
+app.use('/api/books', bookRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
