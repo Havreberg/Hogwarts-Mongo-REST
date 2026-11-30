@@ -14,5 +14,10 @@ router.post(
   validate(borrowBookSchema, 'body'),
   bookController.borrowBook,
 );
+router.post(
+  '/:id/return',
+  validate(objectIdParamsSchema, 'params'),
+  bookController.returnBook,
+);
 
 module.exports = router;
