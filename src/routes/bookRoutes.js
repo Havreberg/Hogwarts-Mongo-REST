@@ -1,11 +1,18 @@
 const express = require('express');
 const bookController = require('../controllers/bookController');
 const validate = require('../middleware/validate');
-const { createBookSchema } = require('../validators/bookValidator');
+const { createBookSchema, borrowBookSchema } = require('../validators/bookValidator');
+const { objectIdParamsSchema } = require('../validators/commonValidator');
 
 const router = express.Router();
 
 router.get('/', bookController.getBooks);
 router.post('/', validate(createBookSchema, 'body'), bookController.createBook);
+router.post(
+  '/:id/borrow',
+  validate(objectIdParamsSchema, 'params'),
+  validate(borrowBookSchema, 'body'),
+  bookController.borrowBook,
+);
 
 module.exports = router;

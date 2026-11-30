@@ -76,7 +76,7 @@ test('repeated seeding does not create duplicates or overwrite loans', async () 
     { title: 'Hogwarts: A History', author: 'Bathilda Bagshot' },
     {
       status: 'borrowed',
-      borrowedBy: new mongoose.Types.ObjectId(),
+      borrowedBy: 'Hermione Granger',
       borrowedAt: new Date('2026-11-29T12:00:00.000Z'),
     },
     { returnDocument: 'after' },

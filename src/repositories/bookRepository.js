@@ -8,6 +8,27 @@ function findBooks() {
   return Book.find().lean();
 }
 
+function findBookById(id) {
+  return Book.findById(id);
+}
+
+function borrowAvailableBook(id, studentName) {
+  return Book.findOneAndUpdate(
+    { _id: id, status: 'available' },
+    {
+      $set: {
+        status: 'borrowed',
+        borrowedBy: studentName,
+        borrowedAt: new Date(),
+      },
+    },
+    {
+      returnDocument: 'after',
+      runValidators: true,
+    },
+  );
+}
+
 function upsertSeedBook(bookData) {
   return Book.findOneAndUpdate(
     { title: bookData.title, author: bookData.author },
@@ -25,4 +46,11 @@ async function seedBooks(books) {
   return Promise.all(books.map(upsertSeedBook));
 }
 
-module.exports = { createBook, findBooks, upsertSeedBook, seedBooks };
+module.exports = {
+  createBook,
+  findBooks,
+  findBookById,
+  borrowAvailableBook,
+  upsertSeedBook,
+  seedBooks,
+};
