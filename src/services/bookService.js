@@ -26,4 +26,20 @@ async function borrowBook(id, studentName) {
   throw new AppError(CONFLICT, 'BOOK_ALREADY_BORROWED', 'Book is already borrowed.');
 }
 
-module.exports = { getBooks, createBook, borrowBook };
+async function returnBook(id) {
+  const returnedBook = await bookRepository.returnBorrowedBook(id);
+
+  if (returnedBook) {
+    return returnedBook;
+  }
+
+  const existingBook = await bookRepository.findBookById(id);
+
+  if (!existingBook) {
+    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
+  }
+
+  throw new AppError(CONFLICT, 'BOOK_ALREADY_AVAILABLE', 'Book is already available.');
+}
+
+module.exports = { getBooks, createBook, borrowBook, returnBook };

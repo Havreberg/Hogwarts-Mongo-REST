@@ -29,6 +29,23 @@ function borrowAvailableBook(id, studentName) {
   );
 }
 
+function returnBorrowedBook(id) {
+  return Book.findOneAndUpdate(
+    { _id: id, status: 'borrowed' },
+    {
+      $set: {
+        status: 'available',
+        borrowedBy: null,
+        borrowedAt: null,
+      },
+    },
+    {
+      returnDocument: 'after',
+      runValidators: true,
+    },
+  );
+}
+
 function upsertSeedBook(bookData) {
   return Book.findOneAndUpdate(
     { title: bookData.title, author: bookData.author },
@@ -51,6 +68,7 @@ module.exports = {
   findBooks,
   findBookById,
   borrowAvailableBook,
+  returnBorrowedBook,
   upsertSeedBook,
   seedBooks,
 };
