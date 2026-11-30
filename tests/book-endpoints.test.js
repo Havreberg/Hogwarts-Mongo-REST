@@ -85,3 +85,102 @@ test('POST /api/books rejects client-controlled loan fields', async () => {
   );
   assert.equal(await Book.countDocuments(), 0);
 });
+
+test('POST /api/books/:id/borrow borrows an available book atomically', async () => {
+  const book = await Book.create({ title: 'Advanced Potion-Making', author: 'Libatius Borage' });
+
+  const response = await request(app)
+    .post(`/api/books/${book.id}/borrow`)
+    .send({ studentName: '  Hermione Granger  ' });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.status, 'borrowed');
+  assert.equal(response.body.borrowedBy, 'Hermione Granger');
+  assert.notEqual(response.body.borrowedAt, null);
+
+  const storedBook = await Book.findById(book.id);
+  assert.equal(storedBook.status, 'borrowed');
+  assert.equal(storedBook.borrowedBy, 'Hermione Granger');
+  assert.notEqual(storedBook.borrowedAt, null);
+});
+
+test('POST /api/books/:id/borrow returns 409 without overwriting an existing loan', async () => {
+  const loanDate = new Date('2026-11-30T12:00:00.000Z');
+  const book = await Book.create({
+    title: 'Hogwarts: A History',
+    author: 'Bathilda Bagshot',
+    status: 'borrowed',
+    borrowedBy: 'Harry Potter',
+    borrowedAt: loanDate,
+  });
+
+  const response = await request(app)
+    .post(`/api/books/${book.id}/borrow`)
+    .send({ studentName: 'Hermione Granger' });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.error.code, 'BOOK_ALREADY_BORROWED');
+
+  const storedBook = await Book.findById(book.id);
+  assert.equal(storedBook.borrowedBy, 'Harry Potter');
+  assert.equal(storedBook.borrowedAt.toISOString(), loanDate.toISOString());
+});
+
+test('POST /api/books/:id/borrow returns 404 for an unknown valid ObjectId', async () => {
+  const unknownId = new mongoose.Types.ObjectId().toString();
+
+  const response = await request(app)
+    .post(`/api/books/${unknownId}/borrow`)
+    .send({ studentName: 'Hermione Granger' });
+
+  assert.equal(response.status, 404);
+  assert.equal(response.body.error.code, 'BOOK_NOT_FOUND');
+});
+
+test('POST /api/books/:id/borrow rejects invalid identifiers before the controller', async () => {
+  const response = await request(app)
+    .post('/api/books/not-an-object-id/borrow')
+    .send({ studentName: 'Hermione Granger' });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(await Book.countDocuments(), 0);
+});
+
+test('POST /api/books/:id/borrow rejects invalid student names and unknown fields', async () => {
+  const book = await Book.create({ title: 'The Standard Book of Spells', author: 'Miranda Goshawk' });
+  const invalidBodies = [
+    {},
+    { studentName: '' },
+    { studentName: '   ' },
+    { studentName: 42 },
+    { studentName: 'Hermione Granger', unexpected: true },
+  ];
+
+  for (const body of invalidBodies) {
+    const response = await request(app).post(`/api/books/${book.id}/borrow`).send(body);
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+  }
+
+  const storedBook = await Book.findById(book.id);
+  assert.equal(storedBook.status, 'available');
+  assert.equal(storedBook.borrowedBy, null);
+  assert.equal(storedBook.borrowedAt, null);
+});
+
+test('two concurrent borrow requests allow only one successful loan', async () => {
+  const book = await Book.create({ title: 'Quidditch Through the Ages', author: 'Kennilworthy Whisp' });
+
+  const responses = await Promise.all([
+    request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Harry Potter' }),
+    request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Hermione Granger' }),
+  ]);
+
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+
+  const storedBook = await Book.findById(book.id);
+  assert.equal(storedBook.status, 'borrowed');
+  assert.equal(['Harry Potter', 'Hermione Granger'].includes(storedBook.borrowedBy), true);
+  assert.notEqual(storedBook.borrowedAt, null);
+});

@@ -11,4 +11,12 @@ async function createBook(request, response) {
   response.status(CREATED).json(book);
 }
 
-module.exports = { getBooks, createBook };
+async function borrowBook(request, response) {
+  const book = await bookService.borrowBook(
+    request.validated.params.id,
+    request.validated.body.studentName,
+  );
+  response.status(OK).json(book);
+}
+
+module.exports = { getBooks, createBook, borrowBook };

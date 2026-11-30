@@ -8,4 +8,8 @@ const createBookSchema = Joi.object({
   borrowedAt: Joi.any().forbidden(),
 });
 
-module.exports = { createBookSchema };
+const borrowBookSchema = Joi.object({
+  studentName: Joi.string().trim().min(1).required(),
+}).required();
+
+module.exports = { createBookSchema, borrowBookSchema };

@@ -20,7 +20,7 @@ const bookSchema = new mongoose.Schema({
     required: true,
   },
   borrowedBy: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: String,
     default: null,
   },
   borrowedAt: {
