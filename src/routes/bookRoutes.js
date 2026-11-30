@@ -19,5 +19,10 @@ router.post(
   validate(objectIdParamsSchema, 'params'),
   bookController.returnBook,
 );
+router.delete(
+  '/:id',
+  validate(objectIdParamsSchema, 'params'),
+  bookController.deleteBook,
+);
 
 module.exports = router;

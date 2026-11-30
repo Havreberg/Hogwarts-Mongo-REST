@@ -252,3 +252,78 @@ test('a returned book can be borrowed again', async () => {
   assert.equal(borrowResponse.body.borrowedBy, 'Hermione Granger');
   assert.notEqual(borrowResponse.body.borrowedAt, null);
 });
+
+test('DELETE /api/books/:id permanently deletes an available book', async () => {
+  const book = await Book.create({ title: 'Advanced Potion-Making', author: 'Libatius Borage' });
+
+  const response = await request(app).delete(`/api/books/${book.id}`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { message: 'Book deleted.', id: book.id });
+  assert.equal(await Book.findById(book.id), null);
+
+  const booksResponse = await request(app).get('/api/books');
+  assert.deepEqual(booksResponse.body, []);
+});
+
+test('DELETE /api/books/:id rejects a borrowed book without changing its loan', async () => {
+  const loanDate = new Date('2026-12-01T12:00:00.000Z');
+  const book = await Book.create({
+    title: 'Hogwarts: A History',
+    author: 'Bathilda Bagshot',
+    status: 'borrowed',
+    borrowedBy: 'Hermione Granger',
+    borrowedAt: loanDate,
+  });
+
+  const response = await request(app).delete(`/api/books/${book.id}`);
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.error.code, 'BOOK_CURRENTLY_BORROWED');
+
+  const storedBook = await Book.findById(book.id);
+  assert.equal(storedBook.status, 'borrowed');
+  assert.equal(storedBook.borrowedBy, 'Hermione Granger');
+  assert.equal(storedBook.borrowedAt.toISOString(), loanDate.toISOString());
+});
+
+test('DELETE /api/books/:id handles unknown, invalid, and repeated deletions', async () => {
+  const unknownId = new mongoose.Types.ObjectId().toString();
+  const unknownResponse = await request(app).delete(`/api/books/${unknownId}`);
+  const invalidResponse = await request(app).delete('/api/books/not-an-object-id');
+  const book = await Book.create({ title: 'The Standard Book of Spells', author: 'Miranda Goshawk' });
+  const firstDelete = await request(app).delete(`/api/books/${book.id}`);
+  const secondDelete = await request(app).delete(`/api/books/${book.id}`);
+
+  assert.equal(unknownResponse.status, 404);
+  assert.equal(unknownResponse.body.error.code, 'BOOK_NOT_FOUND');
+  assert.equal(invalidResponse.status, 400);
+  assert.equal(invalidResponse.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(firstDelete.status, 200);
+  assert.equal(secondDelete.status, 404);
+  assert.equal(secondDelete.body.error.code, 'BOOK_NOT_FOUND');
+});
+
+test('concurrent deletion and borrowing cannot both succeed', async () => {
+  const book = await Book.create({ title: 'Quidditch Through the Ages', author: 'Kennilworthy Whisp' });
+
+  const [deleteResponse, borrowResponse] = await Promise.all([
+    request(app).delete(`/api/books/${book.id}`),
+    request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Harry Potter' }),
+  ]);
+
+  const successfulRequests = [deleteResponse.status, borrowResponse.status]
+    .filter((status) => status === 200);
+  assert.equal(successfulRequests.length, 1);
+
+  const storedBook = await Book.findById(book.id);
+  if (deleteResponse.status === 200) {
+    assert.equal(borrowResponse.status, 404);
+    assert.equal(storedBook, null);
+  } else {
+    assert.equal(deleteResponse.status, 409);
+    assert.equal(borrowResponse.status, 200);
+    assert.equal(storedBook.status, 'borrowed');
+    assert.equal(storedBook.borrowedBy, 'Harry Potter');
+  }
+});
