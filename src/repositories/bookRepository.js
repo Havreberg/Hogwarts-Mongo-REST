@@ -46,6 +46,10 @@ function returnBorrowedBook(id) {
   );
 }
 
+function deleteAvailableBook(id) {
+  return Book.findOneAndDelete({ _id: id, status: 'available' });
+}
+
 function upsertSeedBook(bookData) {
   return Book.findOneAndUpdate(
     { title: bookData.title, author: bookData.author },
@@ -69,6 +73,7 @@ module.exports = {
   findBookById,
   borrowAvailableBook,
   returnBorrowedBook,
+  deleteAvailableBook,
   upsertSeedBook,
   seedBooks,
 };

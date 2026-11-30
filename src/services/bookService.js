@@ -42,4 +42,20 @@ async function returnBook(id) {
   throw new AppError(CONFLICT, 'BOOK_ALREADY_AVAILABLE', 'Book is already available.');
 }
 
-module.exports = { getBooks, createBook, borrowBook, returnBook };
+async function deleteBook(id) {
+  const deletedBook = await bookRepository.deleteAvailableBook(id);
+
+  if (deletedBook) {
+    return deletedBook;
+  }
+
+  const existingBook = await bookRepository.findBookById(id);
+
+  if (!existingBook) {
+    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
+  }
+
+  throw new AppError(CONFLICT, 'BOOK_CURRENTLY_BORROWED', 'Book is currently borrowed.');
+}
+
+module.exports = { getBooks, createBook, borrowBook, returnBook, deleteBook };

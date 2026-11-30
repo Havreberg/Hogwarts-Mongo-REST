@@ -24,4 +24,9 @@ async function returnBook(request, response) {
   response.status(OK).json(book);
 }
 
-module.exports = { getBooks, createBook, borrowBook, returnBook };
+async function deleteBook(request, response) {
+  const book = await bookService.deleteBook(request.validated.params.id);
+  response.status(OK).json({ message: 'Book deleted.', id: book.id });
+}
+
+module.exports = { getBooks, createBook, borrowBook, returnBook, deleteBook };
