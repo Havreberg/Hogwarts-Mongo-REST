@@ -48,7 +48,16 @@ test('unexpected errors are hidden behind a standard 500 response', async () => 
     });
   });
 
-  const response = await request(app).get('/broken');
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  let response;
+
+  try {
+    response = await request(app).get('/broken');
+  } finally {
+    console.error = originalConsoleError;
+  }
+
   assert.equal(response.status, 500);
   assert.deepEqual(response.body, {
     error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred.' },

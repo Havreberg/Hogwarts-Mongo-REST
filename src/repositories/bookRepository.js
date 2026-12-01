@@ -50,20 +50,31 @@ function deleteAvailableBook(id) {
   return Book.findOneAndDelete({ _id: id, status: 'available' });
 }
 
-function upsertSeedBook(bookData) {
-  return Book.findOneAndUpdate(
-    { title: bookData.title, author: bookData.author },
-    { $setOnInsert: bookData },
-    {
-      returnDocument: 'after',
-      upsert: true,
-      runValidators: true,
-      setDefaultsOnInsert: true,
-    },
-  );
+async function upsertSeedBook(bookData) {
+  const filter = { title: bookData.title, author: bookData.author };
+
+  try {
+    return await Book.findOneAndUpdate(
+      filter,
+      { $setOnInsert: bookData },
+      {
+        returnDocument: 'after',
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+  } catch (error) {
+    if (error?.code !== 11000) {
+      throw error;
+    }
+
+    return Book.findOne(filter);
+  }
 }
 
 async function seedBooks(books) {
+  await Book.init();
   return Promise.all(books.map(upsertSeedBook));
 }
 
