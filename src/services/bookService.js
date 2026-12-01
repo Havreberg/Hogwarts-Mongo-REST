@@ -10,6 +10,16 @@ function createBook(bookData) {
   return bookRepository.createBook(bookData);
 }
 
+async function throwStateConflict(id, code, message) {
+  const existingBook = await bookRepository.findBookById(id);
+
+  if (!existingBook) {
+    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
+  }
+
+  throw new AppError(CONFLICT, code, message);
+}
+
 async function borrowBook(id, studentName) {
   const borrowedBook = await bookRepository.borrowAvailableBook(id, studentName);
 
@@ -17,13 +27,7 @@ async function borrowBook(id, studentName) {
     return borrowedBook;
   }
 
-  const existingBook = await bookRepository.findBookById(id);
-
-  if (!existingBook) {
-    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
-  }
-
-  throw new AppError(CONFLICT, 'BOOK_ALREADY_BORROWED', 'Book is already borrowed.');
+  return throwStateConflict(id, 'BOOK_ALREADY_BORROWED', 'Book is already borrowed.');
 }
 
 async function returnBook(id) {
@@ -33,13 +37,7 @@ async function returnBook(id) {
     return returnedBook;
   }
 
-  const existingBook = await bookRepository.findBookById(id);
-
-  if (!existingBook) {
-    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
-  }
-
-  throw new AppError(CONFLICT, 'BOOK_ALREADY_AVAILABLE', 'Book is already available.');
+  return throwStateConflict(id, 'BOOK_ALREADY_AVAILABLE', 'Book is already available.');
 }
 
 async function deleteBook(id) {
@@ -49,13 +47,7 @@ async function deleteBook(id) {
     return deletedBook;
   }
 
-  const existingBook = await bookRepository.findBookById(id);
-
-  if (!existingBook) {
-    throw new AppError(NOT_FOUND, 'BOOK_NOT_FOUND', 'Book not found.');
-  }
-
-  throw new AppError(CONFLICT, 'BOOK_CURRENTLY_BORROWED', 'Book is currently borrowed.');
+  return throwStateConflict(id, 'BOOK_CURRENTLY_BORROWED', 'Book is currently borrowed.');
 }
 
 module.exports = { getBooks, createBook, borrowBook, returnBook, deleteBook };

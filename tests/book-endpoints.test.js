@@ -169,20 +169,25 @@ test('POST /api/books/:id/borrow rejects invalid student names and unknown field
   assert.equal(storedBook.borrowedAt, null);
 });
 
-test('two concurrent borrow requests allow only one successful loan', async () => {
-  const book = await Book.create({ title: 'Quidditch Through the Ages', author: 'Kennilworthy Whisp' });
+test('concurrent borrow requests allow only one successful loan across repeated runs', async () => {
+  for (let index = 0; index < 10; index += 1) {
+    const book = await Book.create({
+      title: `Quidditch Through the Ages ${index}`,
+      author: 'Kennilworthy Whisp',
+    });
 
-  const responses = await Promise.all([
-    request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Harry Potter' }),
-    request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Hermione Granger' }),
-  ]);
+    const responses = await Promise.all([
+      request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Harry Potter' }),
+      request(app).post(`/api/books/${book.id}/borrow`).send({ studentName: 'Hermione Granger' }),
+    ]);
 
-  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+    assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
 
-  const storedBook = await Book.findById(book.id);
-  assert.equal(storedBook.status, 'borrowed');
-  assert.equal(['Harry Potter', 'Hermione Granger'].includes(storedBook.borrowedBy), true);
-  assert.notEqual(storedBook.borrowedAt, null);
+    const storedBook = await Book.findById(book.id);
+    assert.equal(storedBook.status, 'borrowed');
+    assert.equal(['Harry Potter', 'Hermione Granger'].includes(storedBook.borrowedBy), true);
+    assert.notEqual(storedBook.borrowedAt, null);
+  }
 });
 
 test('POST /api/books/:id/return returns a borrowed book to the library', async () => {

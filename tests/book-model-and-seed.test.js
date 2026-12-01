@@ -12,6 +12,7 @@ let mongoServer;
 before(async () => {
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
+  await Book.syncIndexes();
 });
 
 afterEach(async () => {
@@ -68,6 +69,23 @@ test('an invalid book status is rejected', async () => {
   );
 });
 
+test('book status and loan fields must remain consistent', async () => {
+  await assert.rejects(
+    createBook({ title: 'The Tales of Beedle the Bard', author: 'Beedle', status: 'borrowed' }),
+    (error) => error.name === 'ValidationError' && Boolean(error.errors.borrowedBy),
+  );
+  await assert.rejects(
+    createBook({
+      title: 'Fantastic Beasts',
+      author: 'Newt Scamander',
+      status: 'available',
+      borrowedBy: 'Hermione Granger',
+      borrowedAt: new Date(),
+    }),
+    (error) => error.name === 'ValidationError' && Boolean(error.errors.borrowedBy),
+  );
+});
+
 test('repeated seeding does not create duplicates or overwrite loans', async () => {
   await seedInitialBooks();
   assert.equal(await Book.countDocuments(), initialBooks.length);
@@ -89,4 +107,10 @@ test('repeated seeding does not create duplicates or overwrite loans', async () 
   assert.equal(afterSecondSeed.status, 'borrowed');
   assert.notEqual(afterSecondSeed.borrowedBy, null);
   assert.equal(afterSecondSeed.borrowedAt.toISOString(), '2026-11-29T12:00:00.000Z');
+});
+
+test('concurrent seed runs do not create duplicate books', async () => {
+  await Promise.all([seedInitialBooks(), seedInitialBooks()]);
+
+  assert.equal(await Book.countDocuments(), initialBooks.length);
 });
